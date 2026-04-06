@@ -44,6 +44,10 @@ export function getMarkdownFromUrl(): string | null {
  * Update URL with compressed markdown
  */
 export function updateUrl(markdown: string): void {
+  if (!markdown) {
+    window.history.replaceState(null, '', window.location.pathname);
+    return;
+  }
   const compressed = compressToUrl(markdown);
   const params = new URLSearchParams();
   params.set('code', compressed);

@@ -9,8 +9,8 @@ function getInitialMarkdown(): string {
   const fromUrl = getMarkdownFromUrl();
   if (fromUrl) return fromUrl;
 
-  // Fall back to first example
-  return EXAMPLES[0].markdown;
+  // Start empty — let the editor placeholder guide the user
+  return '';
 }
 
 export default function PlaygroundPage() {
@@ -22,8 +22,12 @@ export default function PlaygroundPage() {
 
   const handleChange = useCallback((value: string) => {
     setMarkdown(value);
-    // Keep URL in sync — TypeScript Playground style
     updateUrl(value);
+    if (!value.trim()) {
+      setResult(null);
+      setError(null);
+      return;
+    }
     try {
       setResult(calcmd(value));
       setError(null);

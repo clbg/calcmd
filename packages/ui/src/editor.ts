@@ -6,6 +6,7 @@ import { format as formatMarkdown, fill as fillComputedValues } from '@calcmd/co
 @customElement('calcmd-editor')
 export class CalcMDEditor extends LitElement {
   @property({ type: String }) value = '';
+  @property({ type: String }) placeholder = 'Paste or type a CalcMD table here\u2026';
   @property({ type: Object }) parsedTable?: ParsedTable;
   @property({ type: Boolean }) showShare = false;
   @property({ type: String }) shared: 'idle' | 'ok' | 'err' = 'idle';
@@ -136,6 +137,25 @@ export class CalcMDEditor extends LitElement {
     this.dispatchEvent(new CustomEvent('share-request'));
   }
 
+  private handlePaste(e: ClipboardEvent) {
+    const text = e.clipboardData?.getData('text/plain');
+    if (!text) return;
+
+    // Check if pasted content looks like a markdown table
+    const lines = text.trim().split('\n');
+    const hasTableLines = lines.some((line) => line.trim().startsWith('|'));
+
+    if (hasTableLines) {
+      // Let the paste happen naturally, then auto-format after a tick
+      setTimeout(() => {
+        const textarea = this.shadowRoot?.querySelector('textarea');
+        if (!textarea) return;
+        const formatted = formatMarkdown(textarea.value);
+        this.dispatchEvent(new CustomEvent('value-change', { detail: formatted }));
+      }, 0);
+    }
+  }
+
   private handleInput(e: Event) {
     const value = (e.target as HTMLTextAreaElement).value;
     this.dispatchEvent(new CustomEvent('value-change', { detail: value }));
@@ -249,6 +269,7 @@ export class CalcMDEditor extends LitElement {
       <textarea
         class="editor-textarea"
         .value=${this.value}
+        placeholder=${this.placeholder}
         @input=${this.handleInput}
         spellcheck="false"
         autocomplete="off"

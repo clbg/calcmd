@@ -34,12 +34,13 @@ export function Preview({ table, selectedCell, onCellClick }: PreviewProps) {
 
 interface EditorProps {
   value: string;
+  placeholder?: string;
   onChange?: (value: string) => void;
   parsedTable?: ParsedTable;
   onShare?: () => Promise<boolean> | boolean;
 }
 
-export function Editor({ value, onChange, parsedTable, onShare }: EditorProps) {
+export function Editor({ value, placeholder, onChange, parsedTable, onShare }: EditorProps) {
   const ref = useRef<CalcMDEditor>(null);
 
   useEffect(() => {
@@ -68,5 +69,13 @@ export function Editor({ value, onChange, parsedTable, onShare }: EditorProps) {
     };
   }, [onChange, onShare]);
 
-  return <calcmd-editor ref={ref} value={value} parsedTable={parsedTable} showShare={!!onShare} />;
+  return (
+    <calcmd-editor
+      ref={ref}
+      value={value}
+      placeholder={placeholder}
+      parsedTable={parsedTable}
+      showShare={!!onShare}
+    />
+  );
 }
