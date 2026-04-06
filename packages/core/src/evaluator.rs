@@ -269,9 +269,47 @@ impl Evaluator {
 
                     let row = &mut table.table.rows[node.row];
                     let cell = &mut row.cells[node.col];
-                    cell.computed = cell_computed;
+                    cell.computed = cell_computed.clone();
                     if cell_error.is_some() {
                         cell.error = cell_error;
+                    }
+
+                    // Validate display value vs computed value (§6.4)
+                    if let Some(ref computed) = cell_computed {
+                        if cell.error.is_none() {
+                            let display = &cell.value;
+                            let mismatch = match (display, computed) {
+                                (CellValue::Null, _) => false, // no display value → nothing to validate
+                                (CellValue::Number(d), CellValue::Number(c)) => {
+                                    // Compare with tolerance for floating point
+                                    let diff = (d - c).abs();
+                                    let scale = d.abs().max(c.abs()).max(1e-15);
+                                    diff / scale > 1e-9
+                                }
+                                (d, c) => d != c,
+                            };
+                            if mismatch {
+                                let col_name = table.table.columns[node.col].name.clone();
+                                let display_str = match display {
+                                    CellValue::Number(n) => n.to_string(),
+                                    CellValue::String(s) => s.clone(),
+                                    CellValue::Boolean(b) => b.to_string(),
+                                    CellValue::Null => "null".to_string(),
+                                };
+                                let computed_str = match computed {
+                                    CellValue::Number(n) => n.to_string(),
+                                    CellValue::String(s) => s.clone(),
+                                    CellValue::Boolean(b) => b.to_string(),
+                                    CellValue::Null => "null".to_string(),
+                                };
+                                self.add_error(
+                                    "validation",
+                                    Some(node.row),
+                                    Some(col_name),
+                                    format!("Display value is {}, computed value is {}", display_str, computed_str),
+                                );
+                            }
+                        }
                     }
                 }
             }
