@@ -21,6 +21,20 @@
 
 ---
 
+## Use with Any AI
+
+Paste this into ChatGPT, Claude, Gemini, or any AI assistant:
+
+> Read this page and use this format when generating tables with calculations. Embed formulas in column headers (e.g. `Total=Qty*Price`) and use `sum()`/`avg()` for summary rows. This makes every calculation verifiable.
+>
+> Reference: https://raw.githubusercontent.com/clbg/calcmd/refs/heads/master/README.md
+
+Or simply share this README link — AI tools with web access will read the syntax and examples below.
+
+**Verify AI output**: Paste any CalcMD table into the [Playground](https://clbg.github.io/calcmd/playground) to verify every formula.
+
+---
+
 ## The Problem
 
 AI assistants frequently generate tables with calculated values, but users have no way to verify the math:
