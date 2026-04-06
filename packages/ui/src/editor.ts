@@ -82,13 +82,52 @@ export class CalcMDEditor extends LitElement {
       color: var(--error, #a63d2f);
     }
 
+    .editor-area {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .editor-highlights {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0.75rem 1rem;
+      margin: 0;
+      border: none;
+      box-sizing: border-box;
+      font-family: var(--font-mono, 'SF Mono', 'Fira Code', monospace);
+      font-size: 0.82rem;
+      line-height: 1.6;
+      white-space: pre;
+      overflow: auto;
+      pointer-events: none;
+      color: transparent;
+    }
+
+    .editor-highlights .error-line {
+      background: rgba(166, 61, 47, 0.1);
+      border-radius: 2px;
+    }
+
+    .editor-highlights .warning-line {
+      background: rgba(184, 150, 46, 0.12);
+      border-radius: 2px;
+    }
+
     .editor-textarea {
+      position: relative;
       flex: 1;
       width: 100%;
+      height: 100%;
       padding: 0.75rem 1rem;
+      margin: 0;
       border: none;
       outline: none;
-      background: var(--surface, #f5f0e8);
+      box-sizing: border-box;
+      background: transparent;
       color: var(--text, #2c2418);
       font-family: var(--font-mono, 'SF Mono', 'Fira Code', monospace);
       font-size: 0.82rem;
@@ -99,6 +138,7 @@ export class CalcMDEditor extends LitElement {
       overflow-x: auto;
       overflow-y: auto;
       word-wrap: normal;
+      caret-color: var(--text, #2c2418);
     }
 
     .editor-textarea::placeholder {
@@ -141,24 +181,63 @@ export class CalcMDEditor extends LitElement {
     const text = e.clipboardData?.getData('text/plain');
     if (!text) return;
 
-    // Check if pasted content looks like a markdown table
-    const lines = text.trim().split('\n');
-    const hasTableLines = lines.some((line) => line.trim().startsWith('|'));
+    // Only auto-format when pasting into an empty editor
+    if (this.value.trim()) return;
 
-    if (hasTableLines) {
-      // Let the paste happen naturally, then auto-format after a tick
-      setTimeout(() => {
-        const textarea = this.shadowRoot?.querySelector('textarea');
-        if (!textarea) return;
-        const formatted = formatMarkdown(textarea.value);
-        this.dispatchEvent(new CustomEvent('value-change', { detail: formatted }));
-      }, 0);
+    // Require table lines with a separator row (|---|)
+    const lines = text.trim().split('\n');
+    const nonEmpty = lines.filter((l) => l.trim());
+    const tableLines = nonEmpty.filter((l) => l.trim().startsWith('|'));
+    const hasSeparator = nonEmpty.some((l) => /^\|[\s\-:|]+\|/.test(l.trim()));
+    if (tableLines.length < 3 || !hasSeparator || tableLines.length / nonEmpty.length < 0.5) return;
+
+    // Intercept: replace entire content with formatted paste
+    e.preventDefault();
+    try {
+      const formatted = formatMarkdown(text);
+      this.dispatchEvent(new CustomEvent('value-change', { detail: formatted }));
+    } catch {
+      this.dispatchEvent(new CustomEvent('value-change', { detail: text }));
     }
   }
 
   private handleInput(e: Event) {
     const value = (e.target as HTMLTextAreaElement).value;
     this.dispatchEvent(new CustomEvent('value-change', { detail: value }));
+  }
+
+  private handleScroll(e: Event) {
+    const textarea = e.target as HTMLTextAreaElement;
+    const highlights = this.shadowRoot?.querySelector('.editor-highlights') as HTMLElement;
+    if (highlights) {
+      highlights.scrollTop = textarea.scrollTop;
+      highlights.scrollLeft = textarea.scrollLeft;
+    }
+  }
+
+  /** Build a set of markdown line indices that have errors/warnings */
+  private getErrorLines(): Map<number, 'error' | 'warning'> {
+    const lineMap = new Map<number, 'error' | 'warning'>();
+    if (!this.parsedTable) return lineMap;
+    for (const err of this.parsedTable.errors) {
+      if (err.row === undefined || err.row === null) continue;
+      // Error row N (0-indexed data row) → markdown line N+2 (header=0, sep=1)
+      const mdLine = err.row + 2;
+      const severity = err.type === 'validation' ? 'warning' : 'error';
+      // Error takes precedence over warning
+      if (!lineMap.has(mdLine) || severity === 'error') {
+        lineMap.set(mdLine, severity);
+      }
+    }
+    return lineMap;
+  }
+
+  private renderHighlights() {
+    const errorLines = this.getErrorLines();
+    return this.value.split('\n').map((line, i) => {
+      const cls = errorLines.get(i);
+      return cls ? html`<span class="${cls}-line">${line} </span>` : html`${line} `;
+    });
   }
 
   render() {
@@ -266,16 +345,21 @@ export class CalcMDEditor extends LitElement {
           : ''}
       </div>
 
-      <textarea
-        class="editor-textarea"
-        .value=${this.value}
-        placeholder=${this.placeholder}
-        @input=${this.handleInput}
-        spellcheck="false"
-        autocomplete="off"
-        autocorrect="off"
-        autocapitalize="off"
-      ></textarea>
+      <div class="editor-area" style="background: var(--surface, #f5f0e8);">
+        <pre class="editor-highlights" aria-hidden="true">${this.renderHighlights()}</pre>
+        <textarea
+          class="editor-textarea"
+          .value=${this.value}
+          placeholder=${this.placeholder}
+          @input=${this.handleInput}
+          @paste=${this.handlePaste}
+          @scroll=${this.handleScroll}
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+        ></textarea>
+      </div>
     `;
   }
 }
