@@ -18,11 +18,11 @@
   },
   "dependencies": {
     "@calcmd/core": "workspace:*",
-    "lit": "^3.1.0"
+    "lit": "^3.3.3"
   },
   "devDependencies": {
-    "@types/react": "^19.2.14",
-    "react": "^19.2.4",
+    "@types/react": "^19.2.15",
+    "react": "^19.2.6",
     "typescript": "^6.0.2"
   }
 }
